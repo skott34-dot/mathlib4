@@ -770,6 +770,37 @@ theorem SortedLT.getElem_lt_getElem_iff (hl : l.SortedLT) {i j} {hi : i < l.leng
 theorem SortedGT.getElem_lt_getElem_iff (hl : l.SortedGT) {i j} {hi : i < l.length}
     {hj : j < l.length} : l[i] < l[j] ↔ j < i := hl.strictAnti_get.lt_iff_gt
 
+/-- In a list sorted in increasing order, at most `k` elements are
+strictly smaller than the element at index `k`. The bound is not an
+equality in general, since the element at index `k` may occur earlier
+in the list. -/
+theorem SortedLE.length_filter_lt_getElem_le (hl : l.SortedLE) {k : Nat}
+    (hk : k < l.length) : (l.filter (· < l[k])).length ≤ k := by
+  generalize hτ : l[k] = τ
+  have hdecomp : l = l.take k ++ τ :: l.drop (k + 1) := by
+    calc
+      l = l.take (k + 1) ++ l.drop (k + 1) := (List.take_append_drop (k + 1) l).symm
+      _ = (l.take k ++ [l[k]]) ++ l.drop (k + 1) := by
+        rw [List.take_succ_eq_append_getElem hk]
+      _ = l.take k ++ τ :: l.drop (k + 1) := by simp [hτ]
+  have hsuffix : ∀ y ∈ l.drop (k + 1), τ ≤ y := by
+    have h := hl.pairwise
+    rw [hdecomp, List.pairwise_append] at h
+    intro y hy
+    exact (List.pairwise_cons.mp h.2.1).1 y hy
+  have hfilter : ((τ :: l.drop (k + 1)).filter (· < τ)) = [] := by
+    rw [List.filter_eq_nil_iff]
+    intro y hy
+    simp only [List.mem_cons] at hy
+    cases hy with
+    | inl h => subst h; simp
+    | inr h => simp [not_lt_of_ge (hsuffix y h)]
+  rw [hdecomp, List.filter_append, hfilter, List.append_nil]
+  calc
+    ((l.take k).filter (· < τ)).length ≤ (l.take k).length :=
+      List.length_filter_le _ _
+    _ = k := List.length_take_of_le (Nat.le_of_lt hk)
+
 end LinearOrder
 
 end Sorted
